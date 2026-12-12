@@ -25,24 +25,15 @@ import comfy.sample
 import comfy.samplers
 import comfy.utils
 
+from moss_grid import MAX_TILES, cell_label, check_grid, expand_cells
 from moss_metrics import image_metrics
 from moss_patch import BlockScalePatch, register_block_patch
 from moss_profile import ALPHA_MAX, ALPHA_MIN, parse_block_selection
 from moss_sheet import build_sheet, decode_latent, parse_values
 
 # The API container's request timeout is 30 minutes. At 512x512 and four steps
-# a cell is a few seconds; at 832x1216 it is more. 96 cells leaves headroom for
+# a cell is a few seconds; at 832x1216 it is more. MAX_TILES leaves headroom for
 # the slow path and refuses a 42x4 grid that would time out halfway.
-MAX_TILES = 96
-
-
-def expand_cells(blocks, alphas):
-    """Block-major: every alpha for block 0, then block 1, ..."""
-    return [(block, alpha) for block in blocks for alpha in alphas]
-
-
-def cell_label(block, alpha):
-    return f"b{block} a{alpha:g}"
 
 
 class MOSSBlockAtlasSweep:
@@ -169,15 +160,10 @@ class MOSSBlockAtlasSweep:
                     f"alphas: {alpha:g} is outside {ALPHA_MIN:g}..{ALPHA_MAX:g}"
                 )
 
-        cells = expand_cells(block_list, alpha_list)
-        if not cells:
-            raise ValueError("MOSS Block Atlas: the grid is empty")
-        if len(cells) > MAX_TILES:
-            raise ValueError(
-                f"MOSS Block Atlas: {len(cells)} cells exceeds {MAX_TILES}. The API "
-                "container times out at 30 minutes; split the run by block range "
-                "or alpha."
-            )
+        try:
+            cells = check_grid(expand_cells(block_list, alpha_list))
+        except ValueError as error:
+            raise ValueError(f"MOSS Block Atlas: {error}") from None
 
         samples = latent["samples"]
         if samples.shape[0] != 1:
