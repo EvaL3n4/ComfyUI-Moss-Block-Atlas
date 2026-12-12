@@ -51,6 +51,27 @@ def call_original(args, extra, previous=None):
     return extra["original_block"](args)
 
 
+def dit_patches(patcher):
+    """The ``dit`` replacement table on a ModelPatcher, or an empty dict."""
+    return (
+        patcher.model_options.get("transformer_options", {})
+        .get("patches_replace", {})
+        .get("dit", {})
+    )
+
+
+def previous_patch(patcher, index):
+    """The patch that already owns this block, if any."""
+    return dit_patches(patcher).get(("single_block", index))
+
+
+def register_block_patch(patcher, index, make_patch):
+    """Wrap whatever patch already owns this block, preserving graph order."""
+    patcher.set_model_patch_replace(
+        make_patch(previous_patch(patcher, index)), "dit", "single_block", index
+    )
+
+
 class BlockScalePatch:
     """Scale one block's residual contribution by ``alpha``."""
 

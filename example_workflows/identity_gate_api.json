@@ -1,127 +1,242 @@
 {
-  "1": {
-    "class_type": "MOSSImageUNETLoader",
-    "inputs": {
-      "unet_name": "moss_image_sft_bf16.safetensors",
-      "weight_dtype": "default"
-    }
-  },
-  "2": {
-    "class_type": "MOSSImageCLIPLoader",
-    "inputs": {
-      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
-      "device": "default"
-    }
-  },
   "3": {
-    "class_type": "VAELoader",
     "inputs": {
       "vae_name": "flux2-vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
     }
   },
   "4": {
-    "class_type": "CLIPTextEncode",
     "inputs": {
       "text": "A studio poster of a red apple on a white table. The word APPLE is printed in bold black letters above it.",
-      "clip": ["2", 0]
+      "clip": [
+        "17",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
     }
   },
   "5": {
-    "class_type": "CLIPTextEncode",
     "inputs": {
       "text": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact",
-      "clip": ["2", 0]
-    }
-  },
-  "6": {
-    "class_type": "ModelSamplingSD3",
-    "inputs": {
-      "shift": 5.0,
-      "model": ["1", 0]
+      "clip": [
+        "17",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
     }
   },
   "7": {
-    "class_type": "MOSSBlockProbe",
     "inputs": {
-      "model": ["6", 0],
       "profile": "%default=1.0",
-      "sigma_min": 0.0,
-      "sigma_max": 1000.0,
-      "verbose": true
+      "sigma_min": 0,
+      "sigma_max": 1000,
+      "verbose": true,
+      "model": [
+        "20",
+        0
+      ]
+    },
+    "class_type": "MOSSBlockProbe",
+    "_meta": {
+      "title": "MOSS Block Probe"
     }
   },
   "8": {
-    "class_type": "EmptyFlux2LatentImage",
     "inputs": {
       "width": 512,
       "height": 512,
       "batch_size": 1
+    },
+    "class_type": "EmptyFlux2LatentImage",
+    "_meta": {
+      "title": "Empty Flux 2 Latent"
     }
   },
   "9": {
-    "class_type": "EmptyFlux2LatentImage",
     "inputs": {
       "width": 512,
       "height": 512,
       "batch_size": 1
+    },
+    "class_type": "EmptyFlux2LatentImage",
+    "_meta": {
+      "title": "Empty Flux 2 Latent"
     }
   },
   "10": {
-    "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 12,
-      "cfg": 3.0,
+      "steps": 4,
+      "cfg": 1,
       "sampler_name": "euler",
       "scheduler": "sgm_uniform",
-      "denoise": 1.0,
-      "model": ["7", 0],
-      "positive": ["4", 0],
-      "negative": ["5", 0],
-      "latent_image": ["8", 0]
+      "denoise": 1,
+      "model": [
+        "7",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ],
+      "latent_image": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
     }
   },
   "11": {
-    "class_type": "KSampler",
     "inputs": {
       "seed": 42,
-      "steps": 12,
-      "cfg": 3.0,
+      "steps": 4,
+      "cfg": 1,
       "sampler_name": "euler",
       "scheduler": "sgm_uniform",
-      "denoise": 1.0,
-      "model": ["6", 0],
-      "positive": ["4", 0],
-      "negative": ["5", 0],
-      "latent_image": ["9", 0]
+      "denoise": 1,
+      "model": [
+        "20",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ],
+      "latent_image": [
+        "9",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
     }
   },
   "12": {
-    "class_type": "VAEDecode",
     "inputs": {
-      "samples": ["10", 0],
-      "vae": ["3", 0]
+      "samples": [
+        "10",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
     }
   },
   "13": {
-    "class_type": "VAEDecode",
     "inputs": {
-      "samples": ["11", 0],
-      "vae": ["3", 0]
+      "samples": [
+        "11",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
     }
   },
   "14": {
-    "class_type": "SaveImage",
     "inputs": {
       "filename_prefix": "moss_identity_probe",
-      "images": ["12", 0]
+      "images": [
+        "12",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
     }
   },
   "15": {
-    "class_type": "SaveImage",
     "inputs": {
       "filename_prefix": "moss_identity_baseline",
-      "images": ["13", 0]
+      "images": [
+        "13",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  },
+  "16": {
+    "inputs": {
+      "unet_name": "moss_image_sft_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model"
+    }
+  },
+  "17": {
+    "inputs": {
+      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "type": "moss_image",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP"
+    }
+  },
+  "19": {
+    "inputs": {
+      "lora_name": "moss_image_sft_4_steps_lora_v2_600_avg_rank_72_bf16.safetensors",
+      "strength_model": 1,
+      "model": [
+        "16",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "Load LoRA"
+    }
+  },
+  "20": {
+    "inputs": {
+      "shift": 5,
+      "sampling": "flow",
+      "model": [
+        "19",
+        0
+      ]
+    },
+    "class_type": "ModelSamplingAuraFlow",
+    "_meta": {
+      "title": "ModelSamplingAuraFlow"
     }
   }
 }

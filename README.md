@@ -81,6 +81,30 @@ Closes the file, aggregates per block, and writes `<capture>.json`. **Wire its
 `images` input downstream of the decode.** If it executes before the sampler it
 will truthfully report zero rows, because zero rows is what exists.
 
+### MOSS Block Atlas Sweep — `MODEL, COND, LATENT, VAE → IMAGE, IMAGE, STRING`
+
+Renders one cell per `(block, alpha)` pair from a single prompt. One noise
+tensor and one sigma schedule, built once; the baseline is rendered first
+unpatched, and every cell's metrics are relative to it. Cells are block-major,
+so with `tile_columns` equal to the alpha count the sheet is one row per block.
+
+```text
+blocks  = all              # or 0-13,22,30-41
+alphas  = 1.5              # or 0,1.5,2  (1.0 is an identity cell)
+```
+
+The manifest carries, per cell: `mean_abs`, `max_abs`, `changed_fraction`,
+`layout_delta` (average-pooled signed difference — composition), `texture_delta`
+(the remainder — detail) and per-channel `rgb_shift`.
+
+`MAX_TILES` is 96, not a taste choice: the API container times out at 30 minutes
+per request. At 512×512 and four steps a cell is a few seconds; a 42×4 grid at
+832×1216 is not. Split by block range or alpha when in doubt.
+
+`example_workflows/atlas_sweep_api.json` is the 42-block, alpha-1.5 run at
+512×512 on the 4-step SFT LoRA. Run the identity and anchor gates before reading
+its output.
+
 ## The two correctness gates
 
 Run these before trusting any atlas cell.
@@ -107,6 +131,10 @@ python tools/compare_identity.py probe.png baseline.png
 Exit code 0 is the gate. Do not read atlas cells from a run whose gate failed.
 
 ## Development loop
+
+MOSS-Image is native in current ComfyUI (`UNETLoader` + `CLIPLoader` type
+`moss_image` + `VAELoader`); the examples use that path, not the older
+`moss-image` node pack.
 
 The local ComfyUI at `/data/ComfyUI` enumerates models from **0-byte stubs** for
 dispatch to Modal. Nothing runs there; all renders happen on the API container.

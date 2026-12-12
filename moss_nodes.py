@@ -30,6 +30,7 @@ from moss_patch import (
     BlockScalePatch,
     CapturePatch,
     CaptureRecorder,
+    register_block_patch,
     summarize_rows,
 )
 from moss_profile import (
@@ -44,25 +45,6 @@ CAPTURE_DIR = "moss_block_capture"
 
 # Open JSONL sinks, keyed by path, so Flush can close the handle the Arm opened.
 _SINKS = {}
-
-
-def _dit_patches(patcher):
-    return (
-        patcher.model_options.get("transformer_options", {})
-        .get("patches_replace", {})
-        .get("dit", {})
-    )
-
-
-def _previous(patcher, index):
-    return _dit_patches(patcher).get(("single_block", index))
-
-
-def _register(patcher, index, make_patch):
-    """Wrap whatever patch already owns this block, preserving graph order."""
-    patcher.set_model_patch_replace(
-        make_patch(_previous(patcher, index)), "dit", "single_block", index
-    )
 
 
 def _output_dir():
@@ -191,7 +173,7 @@ class MOSSBlockProbe:
         patched = model.clone()
         indices = [i for i, alpha in enumerate(parsed.alphas) if alpha != 1.0]
         for index in indices:
-            _register(
+            register_block_patch(
                 patched,
                 index,
                 lambda previous, index=index, alpha=parsed.alphas[index]: (
@@ -276,7 +258,7 @@ class MOSSBlockCaptureArm:
 
         patched = model.clone()
         for index in indices:
-            _register(
+            register_block_patch(
                 patched,
                 index,
                 lambda previous, index=index: CapturePatch(
