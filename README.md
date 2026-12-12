@@ -88,7 +88,7 @@ Closes the file, aggregates per block, and writes `<capture>.json`. **Wire its
 `images` input downstream of the decode.** If it executes before the sampler it
 will truthfully report zero rows, because zero rows is what exists.
 
-### MOSS Block Atlas Sweep — `MODEL, COND, LATENT, VAE → IMAGE, IMAGE, STRING, IMAGE`
+### MOSS Block Atlas Sweep — `MODEL, COND, LATENT, VAE → IMAGE, IMAGE, STRING, IMAGE, IMAGE`
 
 Renders one cell per `(block, alpha)` pair from a single prompt. One noise
 tensor and one sigma schedule, built once; the baseline is rendered first
@@ -98,13 +98,23 @@ so with `tile_columns` equal to the alpha count the sheet is one row per block.
 ```text
 blocks  = all              # or 0-13,22,30-41
 alphas  = 0.5,1.5          # 1.0 is an identity cell
+groups  =                  # optional; overrides blocks
 ```
 
+`groups` takes semicolon-separated selections, one per cell:
+`0-5;6-11;36-41`. Every block in a selection gets the same alpha, so the cell
+measures a range as a unit. That is the shape of a Realtime profile, and it is
+how to find where single-block redundancy stops being enough. Group cells are
+labelled `g0-5 a0`; the manifest records `group` and the full `blocks` list
+instead of a single `block`.
+
 Outputs are `images` (every cell), `sheet` (labelled contact sheet), `manifest`
-(JSON), and `diff_sheet` (`|cell - baseline| × diff_gain`). The diff sheet is the
-one to read for structure: a flat field means the cell only shifted global
-brightness, while edges and grain mean it moved something. A full-size atlas
-preview cannot show that distinction; the diff sheet can.
+(JSON), `diff_sheet` (`|cell - baseline| × diff_gain`), and `baseline` (the
+unpatched render). The diff sheet is the one to read for structure: a flat
+field means the cell only shifted global brightness, while edges and grain mean
+it moved something. A full-size atlas preview cannot show that distinction; the
+diff sheet can. Save the baseline alongside a sheet when a detail looks added
+or removed — the difference sheet says where it changed, not which direction.
 
 The manifest carries, per cell: `mean_abs`, `max_abs`, `changed_fraction`,
 `layout_delta` and `texture_delta` on the raw difference, per-channel
@@ -123,7 +133,9 @@ per request. At 512×512 and four steps a cell is a few seconds; a 42×4 grid at
 832×1216 is not. Split by block range or alpha when in doubt.
 
 `example_workflows/atlas_sweep_api.json` is the 42-block, alpha 0.5/1.5 run at
-512×512 on the 4-step SFT LoRA. Run the gates before reading its output.
+512×512 on the 4-step SFT LoRA. `example_workflows/group_sweep_api.json` is the
+seven contiguous groups × alpha 0/0.5/1.5. Run the gates before reading either
+output.
 
 ## The correctness gates
 

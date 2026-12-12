@@ -1,0 +1,191 @@
+{
+  "3": {
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "4": {
+    "inputs": {
+      "text": "A studio poster of a red apple on a white table. The word APPLE is printed in bold black letters above it.",
+      "clip": [
+        "17",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
+    }
+  },
+  "5": {
+    "inputs": {
+      "text": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact",
+      "clip": [
+        "17",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
+    }
+  },
+  "8": {
+    "inputs": {
+      "width": 512,
+      "height": 512,
+      "batch_size": 1
+    },
+    "class_type": "EmptyFlux2LatentImage",
+    "_meta": {
+      "title": "Empty Flux 2 Latent"
+    }
+  },
+  "16": {
+    "inputs": {
+      "unet_name": "moss_image_sft_bf16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model"
+    }
+  },
+  "17": {
+    "inputs": {
+      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "type": "moss_image",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP"
+    }
+  },
+  "19": {
+    "inputs": {
+      "lora_name": "moss_image_sft_4_steps_lora_v2_600_avg_rank_72_bf16.safetensors",
+      "strength_model": 1,
+      "model": [
+        "16",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "Load LoRA"
+    }
+  },
+  "20": {
+    "inputs": {
+      "shift": 5,
+      "sampling": "flow",
+      "model": [
+        "19",
+        0
+      ]
+    },
+    "class_type": "ModelSamplingAuraFlow",
+    "_meta": {
+      "title": "ModelSamplingAuraFlow"
+    }
+  },
+  "21": {
+    "inputs": {
+      "seed": 42,
+      "steps": 4,
+      "cfg": 1,
+      "denoise": 1,
+      "base_sampler": "euler",
+      "scheduler": "sgm_uniform",
+      "blocks": "all",
+      "alphas": "0,0.5,1.5",
+      "sigma_min": 0,
+      "sigma_max": 1000,
+      "tile_columns": 3,
+      "label_font_size": 22,
+      "diff_gain": 4,
+      "verbose": true,
+      "model": [
+        "20",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ],
+      "latent": [
+        "8",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "groups": "0-5;6-11;12-17;18-23;24-29;30-35;36-41"
+    },
+    "class_type": "MOSSBlockAtlasSweep",
+    "_meta": {
+      "title": "MOSS Block Atlas Sweep"
+    }
+  },
+  "22": {
+    "inputs": {
+      "filename_prefix": "moss_group_sheet",
+      "images": [
+        "21",
+        1
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  },
+  "23": {
+    "inputs": {
+      "source": [
+        "21",
+        2
+      ]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Preview Any"
+    }
+  },
+  "24": {
+    "inputs": {
+      "filename_prefix": "moss_group_diff",
+      "images": [
+        "21",
+        3
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Diff Sheet"
+    }
+  },
+  "25": {
+    "inputs": {
+      "filename_prefix": "moss_group_baseline",
+      "images": [
+        "21",
+        4
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Baseline"
+    }
+  }
+}

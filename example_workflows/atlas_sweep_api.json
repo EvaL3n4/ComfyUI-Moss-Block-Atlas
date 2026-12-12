@@ -129,7 +129,8 @@
       "vae": [
         "3",
         0
-      ]
+      ],
+      "groups": ""
     },
     "class_type": "MOSSBlockAtlasSweep",
     "_meta": {
@@ -172,6 +173,19 @@
     "class_type": "SaveImage",
     "_meta": {
       "title": "Save Diff Sheet"
+    }
+  },
+  "25": {
+    "inputs": {
+      "filename_prefix": "moss_atlas_baseline",
+      "images": [
+        "21",
+        4
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Baseline"
     }
   }
 }

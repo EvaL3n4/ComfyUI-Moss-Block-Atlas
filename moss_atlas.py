@@ -25,7 +25,15 @@ import comfy.sample
 import comfy.samplers
 import comfy.utils
 
-from moss_grid import MAX_TILES, cell_label, check_grid, expand_cells
+from moss_grid import (
+    MAX_TILES,
+    cell_label,
+    check_grid,
+    expand_cells,
+    expand_group_cells,
+    group_label,
+    parse_groups,
+)
 from moss_metrics import image_metrics
 from moss_patch import BlockScalePatch, register_block_patch
 from moss_profile import ALPHA_MAX, ALPHA_MIN, parse_block_selection
@@ -39,14 +47,16 @@ from moss_sheet import build_sheet, decode_latent, parse_values
 class MOSSBlockAtlasSweep:
     CATEGORY = "AnimaLens/blocks"
     FUNCTION = "sweep"
-    RETURN_TYPES = ("IMAGE", "IMAGE", "STRING", "IMAGE")
-    RETURN_NAMES = ("images", "sheet", "manifest", "diff_sheet")
+    RETURN_TYPES = ("IMAGE", "IMAGE", "STRING", "IMAGE", "IMAGE")
+    RETURN_NAMES = ("images", "sheet", "manifest", "diff_sheet", "baseline")
     OUTPUT_TOOLTIPS = (
         "Every cell, block-major (all alphas of block 0, then block 1, ...).",
         "Labelled contact sheet; one row per block when columns equals alphas.",
         "JSON manifest: seed, schedule and per-cell metrics against the baseline.",
         "|cell - baseline| amplified by diff_gain: a flat field is a global tint, "
         "edges and grain are structure.",
+        "The unpatched render every cell is measured against. Save it next to a "
+        "sheet when you need to tell an addition from a removal.",
     )
     DESCRIPTION = (
         "Renders one grid of MOSS-Image block interventions from a single "
@@ -114,6 +124,15 @@ class MOSSBlockAtlasSweep:
                 ),
             },
             "optional": {
+                "groups": (
+                    "STRING",
+                    {
+                        "default": "",
+                        "tooltip": "Semicolon-separated block selections, one per "
+                        "cell: 0-5;6-11;36-41. When set, blocks is ignored and every "
+                        "block in a selection gets the same alpha.",
+                    },
+                ),
                 "tile_columns": (
                     "INT",
                     {"default": 0, "min": 0, "max": MAX_TILES, "step": 1},
@@ -154,6 +173,7 @@ class MOSSBlockAtlasSweep:
         alphas,
         sigma_min,
         sigma_max,
+        groups="",
         tile_columns=0,
         label_font_size=22,
         diff_gain=4.0,
@@ -163,10 +183,6 @@ class MOSSBlockAtlasSweep:
             raise ValueError(
                 f"sigma_min {sigma_min:g} is above sigma_max {sigma_max:g}"
             )
-        try:
-            block_list = parse_block_selection(blocks)
-        except ValueError as error:
-            raise ValueError(f"MOSS Block Atlas: {error}") from None
         alpha_list = parse_values(alphas, float, "alphas")
         for alpha in alpha_list:
             if not ALPHA_MIN <= alpha <= ALPHA_MAX:
@@ -174,8 +190,19 @@ class MOSSBlockAtlasSweep:
                     f"alphas: {alpha:g} is outside {ALPHA_MIN:g}..{ALPHA_MAX:g}"
                 )
 
+        group_text = str(groups or "").strip()
+        group_mode = bool(group_text)
         try:
-            cells = check_grid(expand_cells(block_list, alpha_list))
+            if group_mode:
+                group_list = parse_groups(group_text)
+                cells = check_grid(expand_group_cells(group_list, alpha_list))
+                block_list = sorted(
+                    {block for _, group_blocks in group_list for block in group_blocks}
+                )
+            else:
+                group_list = []
+                block_list = parse_block_selection(blocks)
+                cells = check_grid(expand_cells(block_list, alpha_list))
         except ValueError as error:
             raise ValueError(f"MOSS Block Atlas: {error}") from None
 
@@ -238,37 +265,46 @@ class MOSSBlockAtlasSweep:
 
         tiles = []
         manifest_cells = []
-        for index, (block, alpha) in enumerate(cells):
+        for index, cell in enumerate(cells):
             comfy.model_management.throw_exception_if_processing_interrupted()
+            if group_mode:
+                group, cell_blocks, alpha = cell
+                label = group_label(group, alpha)
+            else:
+                block, alpha = cell
+                cell_blocks = [block]
+                label = cell_label(block, alpha)
+
             patched = model.clone()
-            register_block_patch(
-                patched,
-                block,
-                lambda previous, block=block, alpha=alpha: BlockScalePatch(
+            for block in cell_blocks:
+                register_block_patch(
+                    patched,
                     block,
-                    alpha,
-                    previous=previous,
-                    sigma_min=sigma_min,
-                    sigma_max=sigma_max,
-                ),
-            )
+                    lambda previous, block=block, alpha=alpha: BlockScalePatch(
+                        block,
+                        alpha,
+                        previous=previous,
+                        sigma_min=sigma_min,
+                        sigma_max=sigma_max,
+                    ),
+                )
             image = render(patched)
             tiles.append(image)
-            manifest_cells.append(
-                {
-                    "index": index,
-                    "block": block,
-                    "alpha": alpha,
-                    "label": cell_label(block, alpha),
-                    "metrics": image_metrics(image[0], baseline),
-                }
-            )
+            entry = {
+                "index": index,
+                "alpha": alpha,
+                "label": label,
+                "blocks": cell_blocks,
+                "metrics": image_metrics(image[0], baseline),
+            }
+            if group_mode:
+                entry["group"] = group
+            else:
+                entry["block"] = cell_blocks[0]
+            manifest_cells.append(entry)
             progress.update(1)
             if verbose:
-                print(
-                    f"[MOSS Block Atlas] {index + 1}/{len(cells)} "
-                    f"{cell_label(block, alpha)}"
-                )
+                print(f"[MOSS Block Atlas] {index + 1}/{len(cells)} {label}")
 
         batch = torch.cat(tiles, dim=0)
         del tiles
@@ -307,12 +343,13 @@ class MOSSBlockAtlasSweep:
                 "sigma_window": [sigma_min, sigma_max],
                 "blocks": block_list,
                 "alphas": alpha_list,
+                "groups": [label for label, _ in group_list] if group_mode else None,
                 "diff_gain": diff_gain,
                 "cells": manifest_cells,
             },
             indent=2,
         )
-        return (batch, sheet, manifest, diff_sheet)
+        return (batch, sheet, manifest, diff_sheet, baseline.unsqueeze(0))
 
 
 NODE_CLASS_MAPPINGS = {"MOSSBlockAtlasSweep": MOSSBlockAtlasSweep}
