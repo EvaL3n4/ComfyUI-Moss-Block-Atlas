@@ -8,6 +8,9 @@ Realtime-Lora's MOSS analyzer ranks blocks by weight magnitude. That says where
 a LoRA is _loud_, not what the block _does_. This pack intervenes at the block
 boundary and measures the image, which is the only way to get a behavioural map.
 
+**First campaign results:** see [FINDINGS.md](FINDINGS.md) for the 42-block map,
+the group phase transitions, and the caveats.
+
 ## The intervention
 
 MOSS-Image is 42 uniform single-stream blocks. Every block takes the joint
