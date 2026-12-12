@@ -264,6 +264,13 @@ change is only meaningful where the LoRA has weights. Use this map to decide
 which layers to inspect or train, not as a direct promise that strength 0.5 on
 25-28 reproduces the three-apple mode.
 
+The converse also fails. A base block can be functionally quiet under this
+prompt and still carry a LoRA's new capability. On `Hyper-Girly_ii_exp_e20`,
+the atlas found 6-11 fully redundant on the apple poster, yet Realtime
+`layer6-11=0.7` damaged hand anatomy. The LoRA uses that band for a feature the
+atlas prompt never exercises. Base-block redundancy is a statement about the
+base model and this prompt, not about a LoRA's deltas.
+
 - For typography, look at 21-27 (23 first).
 - For palette, 15-17.
 - For object count, 25-28.
@@ -284,7 +291,11 @@ which layers to inspect or train, not as a direct promise that strength 0.5 on
 - Full sigma window. No temporal split yet; early vs late function is unknown.
 - 512x512, pixel metrics, one negative prompt.
 - Group granularity is 6, 3, 4, and 2 blocks. Nothing below 2 blocks was swept.
-- No LoRA lens yet: the per-block delta anatomy of real LoRAs is unmeasured.
+- The LoRA lens (see `lora-anatomy/`) measures weight delta, not causal effect.
+  Base-block redundancy does not imply LoRA-delta redundancy: 6-11 was inert
+  here but load-bearing for hands under Hyper-Girly.
+- One LoRA and one content domain (Hyper-Girly, fashion/makeup) were tested
+  against this map.
 
 ## Reproduce
 
@@ -302,12 +313,13 @@ which layers to inspect or train, not as a direct promise that strength 0.5 on
 
 ## Open questions
 
-1. **LoRA lens** — which blocks does each LoRA actually move? Per-block delta
-   norms and rank, offline from the safetensors. This is the bridge to
-   Realtime.
+1. **LoRA lens** — done for Hyper-Girly. Which blocks do other LoRAs move, and
+   do their deltas in atlas-inert bands also carry out-of-distribution features?
 2. **Composition** — do two localized edits compose, or does one gate the
    other? E.g. typography (21-23) plus count (25-28) in one profile.
 3. **Prompt generality** — does 25-28 select count for a different prompt, or
    was that this apple poster's prior?
 4. **Temporal signature** — early vs late sigma windows for the same blocks.
 5. **Base checkpoint** — the same atlas at cfg 3 / 25 steps.
+6. **Hand circuit** — is 6-11 a hand-specific band for Hyper-Girly? Does 1.3
+   improve hands or distort them, and does the effect survive a different prompt?
