@@ -88,7 +88,7 @@ Closes the file, aggregates per block, and writes `<capture>.json`. **Wire its
 `images` input downstream of the decode.** If it executes before the sampler it
 will truthfully report zero rows, because zero rows is what exists.
 
-### MOSS Block Atlas Sweep — `MODEL, COND, LATENT, VAE → IMAGE, IMAGE, STRING`
+### MOSS Block Atlas Sweep — `MODEL, COND, LATENT, VAE → IMAGE, IMAGE, STRING, IMAGE`
 
 Renders one cell per `(block, alpha)` pair from a single prompt. One noise
 tensor and one sigma schedule, built once; the baseline is rendered first
@@ -97,20 +97,28 @@ so with `tile_columns` equal to the alpha count the sheet is one row per block.
 
 ```text
 blocks  = all              # or 0-13,22,30-41
-alphas  = 1.5              # or 0,1.5,2  (1.0 is an identity cell)
+alphas  = 0.5,1.5          # 1.0 is an identity cell
 ```
 
+Outputs are `images` (every cell), `sheet` (labelled contact sheet), `manifest`
+(JSON), and `diff_sheet` (`|cell - baseline| × diff_gain`). The diff sheet is the
+one to read for structure: a flat field means the cell only shifted global
+brightness, while edges and grain mean it moved something. A full-size atlas
+preview cannot show that distinction; the diff sheet can.
+
 The manifest carries, per cell: `mean_abs`, `max_abs`, `changed_fraction`,
-`layout_delta` (average-pooled signed difference — composition), `texture_delta`
-(the remainder — detail) and per-channel `rgb_shift`.
+`layout_delta` and `texture_delta` on the raw difference, per-channel
+`rgb_shift`, plus `dc_share`, `centered_abs`, `centered_layout_delta` and
+`centered_texture_delta`. Rank by the centered fields. `mean_abs` includes the
+global brightness shift, which is typically 60-70% of it and is a decode
+artifact of perturbing the latent, not a block property.
 
 `MAX_TILES` is 96, not a taste choice: the API container times out at 30 minutes
 per request. At 512×512 and four steps a cell is a few seconds; a 42×4 grid at
 832×1216 is not. Split by block range or alpha when in doubt.
 
-`example_workflows/atlas_sweep_api.json` is the 42-block, alpha-1.5 run at
-512×512 on the 4-step SFT LoRA. Run the identity and anchor gates before reading
-its output.
+`example_workflows/atlas_sweep_api.json` is the 42-block, alpha 0.5/1.5 run at
+512×512 on the 4-step SFT LoRA. Run the gates before reading its output.
 
 ## The correctness gates
 

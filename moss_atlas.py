@@ -39,12 +39,14 @@ from moss_sheet import build_sheet, decode_latent, parse_values
 class MOSSBlockAtlasSweep:
     CATEGORY = "AnimaLens/blocks"
     FUNCTION = "sweep"
-    RETURN_TYPES = ("IMAGE", "IMAGE", "STRING")
-    RETURN_NAMES = ("images", "sheet", "manifest")
+    RETURN_TYPES = ("IMAGE", "IMAGE", "STRING", "IMAGE")
+    RETURN_NAMES = ("images", "sheet", "manifest", "diff_sheet")
     OUTPUT_TOOLTIPS = (
         "Every cell, block-major (all alphas of block 0, then block 1, ...).",
         "Labelled contact sheet; one row per block when columns equals alphas.",
         "JSON manifest: seed, schedule and per-cell metrics against the baseline.",
+        "|cell - baseline| amplified by diff_gain: a flat field is a global tint, "
+        "edges and grain are structure.",
     )
     DESCRIPTION = (
         "Renders one grid of MOSS-Image block interventions from a single "
@@ -120,6 +122,17 @@ class MOSSBlockAtlasSweep:
                     "INT",
                     {"default": 22, "min": 8, "max": 96, "step": 1},
                 ),
+                "diff_gain": (
+                    "FLOAT",
+                    {
+                        "default": 4.0,
+                        "min": 1.0,
+                        "max": 16.0,
+                        "step": 0.5,
+                        "tooltip": "Amplification for the difference sheet. Raise it "
+                        "when subtle changes disappear into black.",
+                    },
+                ),
                 "verbose": ("BOOLEAN", {"default": False}),
             },
         }
@@ -143,6 +156,7 @@ class MOSSBlockAtlasSweep:
         sigma_max,
         tile_columns=0,
         label_font_size=22,
+        diff_gain=4.0,
         verbose=False,
     ):
         if sigma_min > sigma_max:
@@ -257,17 +271,29 @@ class MOSSBlockAtlasSweep:
                 )
 
         batch = torch.cat(tiles, dim=0)
+        del tiles
+        diff_batch = (
+            (batch - baseline.unsqueeze(0)).abs().mul_(diff_gain).clamp_(0.0, 1.0)
+        )
         columns = int(tile_columns) if int(tile_columns) > 0 else len(alpha_list)
+        labels = [cell["label"] for cell in manifest_cells]
         title = (
             f"{len(cells)} cells · seed {seed} · {steps} steps · cfg {cfg:g} "
             f"· sigma {sigma_min:g}..{sigma_max:g}"
         )
         sheet = build_sheet(
             [batch[i] for i in range(batch.shape[0])],
-            [cell["label"] for cell in manifest_cells],
+            labels,
             columns=columns,
             font_size=int(label_font_size),
             title=title,
+        )
+        diff_sheet = build_sheet(
+            [diff_batch[i] for i in range(diff_batch.shape[0])],
+            labels,
+            columns=columns,
+            font_size=int(label_font_size),
+            title=f"|cell - baseline| × {diff_gain:g} · seed {seed} · {steps} steps",
         )
 
         manifest = json.dumps(
@@ -281,11 +307,12 @@ class MOSSBlockAtlasSweep:
                 "sigma_window": [sigma_min, sigma_max],
                 "blocks": block_list,
                 "alphas": alpha_list,
+                "diff_gain": diff_gain,
                 "cells": manifest_cells,
             },
             indent=2,
         )
-        return (batch, sheet, manifest)
+        return (batch, sheet, manifest, diff_sheet)
 
 
 NODE_CLASS_MAPPINGS = {"MOSSBlockAtlasSweep": MOSSBlockAtlasSweep}

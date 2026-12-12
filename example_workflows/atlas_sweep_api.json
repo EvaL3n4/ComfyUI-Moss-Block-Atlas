@@ -103,7 +103,7 @@
       "base_sampler": "euler",
       "scheduler": "sgm_uniform",
       "blocks": "all",
-      "alphas": "1.5",
+      "alphas": "0.5,1.5",
       "sigma_min": 0,
       "sigma_max": 1000,
       "tile_columns": 6,
@@ -158,6 +158,19 @@
     "class_type": "PreviewAny",
     "_meta": {
       "title": "Preview Any"
+    }
+  },
+  "24": {
+    "inputs": {
+      "filename_prefix": "moss_atlas_diff",
+      "images": [
+        "21",
+        3
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Diff Sheet"
     }
   }
 }
