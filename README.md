@@ -140,6 +140,47 @@ per request. At 512×512 and four steps a cell is a few seconds; a 42×4 grid at
 seven contiguous groups × alpha 0/0.5/1.5. Run the gates before reading either
 output.
 
+### MOSS Realtime Profile Sweep — `MODEL, CLIP, COND, LATENT, VAE → IMAGE, IMAGE, STRING, IMAGE, IMAGE`
+
+The atlas scales a block's output. Realtime scales the LoRA's delta before it is
+applied. This node closes that gap: each cell reloads the LoRA through
+comfyUI-Realtime-Lora's own `MOSSImageSelectiveLoRALoader`, so the cell is the
+exact intervention a profile string performs.
+
+Feed the **raw** MODEL and CLIP. Do not put a Realtime loader upstream of this
+node — it owns the LoRA load, and a pre-loaded model would apply the LoRA twice.
+
+```text
+profiles:
+%default=1.0, layer2-5=0.7
+%default=1.0, layer2-5=1.3
+%default=1.0, layer12-18=0.7
+%default=1.0, layer12-18=1.3
+```
+
+One profile per line; blank lines and `#` comments are skipped. Each line is
+parsed by the same grammar as the probe before the first render, so a typo fails
+immediately. `lora_strength` is the overall multiplier applied after the
+per-layer values; keep it at 1.0 when comparing profiles.
+
+Cells are `full` (`%default=1.0`, the baseline), an optional `off`
+(`%default=0.0`, LoRA disabled), then each profile. Every cell shares one noise
+tensor and one sigma schedule, and metrics are relative to full strength, so the
+`off` cell's numbers are the LoRA's total contribution.
+
+Outputs are `images`, `sheet`, `manifest`, `diff_sheet`, and `baseline`. The
+manifest records each cell's profile, role, loader `info`, the 42-value
+`weights` string, and the same metric block as the atlas.
+
+Two limits. The cap is 32 cells because each cell re-reads and re-applies the
+LoRA. And the sweep changes DiT layer strengths only: a LoRA's text-encoder
+deltas are not re-encoded, because conditioning arrives already encoded. This is
+the right tool for the layer profiles Realtime exposes; it is not a replacement
+for the atlas's residual map.
+
+`example_workflows/realtime_profile_sweep_api.json` is the 2-5/12-18 pairs at
+512×512 on Hyper-Girly; swap `lora_name` for your LoRA.
+
 ## The correctness gates
 
 Run these before trusting any atlas cell.

@@ -5,9 +5,10 @@ residual stream, and what changes in the image when that write is scaled?
 
 ``moss_nodes.py`` is the ComfyUI surface, ``moss_patch.py`` is the block-boundary
 math, ``moss_profile.py`` is the profile grammar, ``moss_atlas.py`` drives the
-grid and ``moss_metrics.py`` scores each cell. The grammar deliberately matches
-comfyUI-Realtime-Lora's MOSS block string so a profile can move between the two
-nodes without translation.
+grid, ``moss_realtime.py`` sweeps Realtime profiles through Realtime's own
+loader, and ``moss_metrics.py`` scores each cell. The grammar deliberately
+matches comfyUI-Realtime-Lora's MOSS block string so a profile can move between
+the two nodes without translation.
 
 ``_HERE`` goes on ``sys.path`` because ComfyUI loads this file by path and the
 sibling modules import by plain name. Module names carry the ``moss_`` prefix so
@@ -38,15 +39,21 @@ try:
     import comfy.samplers  # noqa: F401
 except Exception:  # pragma: no cover - only on a bare host
     logging.getLogger(__name__).info(
-        "[moss-block-atlas] comfy is not importable; atlas sweep not registered"
+        "[moss-block-atlas] comfy is not importable; grid nodes not registered"
     )
 else:
     from moss_atlas import (
         NODE_CLASS_MAPPINGS as ATLAS_MAPPINGS,
         NODE_DISPLAY_NAME_MAPPINGS as ATLAS_DISPLAY_MAPPINGS,
     )
+    from moss_realtime import (
+        NODE_CLASS_MAPPINGS as REALTIME_MAPPINGS,
+        NODE_DISPLAY_NAME_MAPPINGS as REALTIME_DISPLAY_MAPPINGS,
+    )
 
     NODE_CLASS_MAPPINGS.update(ATLAS_MAPPINGS)
     NODE_DISPLAY_NAME_MAPPINGS.update(ATLAS_DISPLAY_MAPPINGS)
+    NODE_CLASS_MAPPINGS.update(REALTIME_MAPPINGS)
+    NODE_DISPLAY_NAME_MAPPINGS.update(REALTIME_DISPLAY_MAPPINGS)
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
