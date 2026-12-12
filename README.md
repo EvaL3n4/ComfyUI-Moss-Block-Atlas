@@ -28,6 +28,13 @@ x' = x + alpha * (block(x) - x)
 Scaling the residual rather than replacing the output is what keeps the
 arithmetic honest: the stream stays intact and only the block's write changes.
 
+**In-place caveat.** Native MOSS blocks update the residual stream in place
+(`x.addcmul_` inside `gated_residual`), so `block(x)` returns the same tensor it
+was handed. The probe copies the pre-block state before calling the block;
+without that copy `source` and `target` are the same object and every alpha
+returns the already-updated tensor — a silent no-op. The firing gate in this
+README exists because that failure mode produced a pixel-identical render.
+
 This is a different intervention from Realtime's per-layer slider, which scales
 the **LoRA's learned delta**. Both use the same 0–41 numbering and the same
 profile grammar, and the two are directly comparable — but `0.5` means "half the
@@ -105,18 +112,26 @@ per request. At 512×512 and four steps a cell is a few seconds; a 42×4 grid at
 512×512 on the 4-step SFT LoRA. Run the identity and anchor gates before reading
 its output.
 
-## The two correctness gates
+## The correctness gates
 
 Run these before trusting any atlas cell.
 
-1. **Identity gate.** Probe with `%default=1.0` and compare against the same
-   graph without the node. The images must be pixel-identical. The unit tests
-   assert the object-identity path; only a live render proves the graph path.
-2. **Anchor gate.** Compare a block-22 ablation against the SLG toggle the MOSS
-   templates ship (layer 22 is the official skip layer in the CFG
-   unconditional branch). The probe cannot gate by branch, so the match is
-   directional, not exact — but if ablating 22 produces nothing in the same
-   visual family as SLG, suspect the hook is not firing where you think it is.
+1. **Firing gate.** Probe `%default=0` (every block's contribution removed) at
+   cfg 1 and compare against the same graph without the probe. It must differ
+   substantially. Native MOSS blocks mutate the residual stream in place, so a
+   patch that forgets to snapshot the input is a silent no-op — and the
+   identity gate cannot catch that, because identity registers no patch at all.
+   `example_workflows/firing_gate_api.json` is this comparison; the capture arm
+   is the second opinion (block 22 must record a nonzero `delta_norm`).
+2. **Identity gate.** Probe with `%default=1.0` and compare against the same
+   graph without the node. The images must be pixel-identical. This guards the
+   clone/graph path, not the arithmetic.
+3. **Anchor gate.** Compare a block-22 ablation against the SLG toggle.
+   `example_workflows/anchor_gate_api.json` does this on the base SFT at 25
+   steps and cfg 3. SLG skips layer 22 in the CFG unconditional branch, so it
+   needs **cfg > 1**; at cfg 1 the comparison is inert and proves nothing. With
+   cfg > 1 the match is directional, not exact, because the probe cannot gate by
+   branch.
 
 `example_workflows/identity_gate_api.json` runs both branches in one graph —
 same seed, same latent settings, one sampler through the probe at

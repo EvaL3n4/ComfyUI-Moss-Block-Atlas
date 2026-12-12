@@ -18,6 +18,13 @@ one amplify it. Scaling the residual rather than replacing the output is what
 keeps the arithmetic honest — the residual stream stays intact and only the
 block's write to it changes.
 
+**Native MOSS blocks mutate the input in place** (``x.addcmul_`` inside
+``gated_residual``), so ``block(x)`` returns the same tensor object it was
+handed. The patch therefore copies the pre-block state *before* calling the
+block; without that copy ``source`` and ``target`` are identical and every
+alpha is a no-op. That failure is silent, which is why the README's firing gate
+exists.
+
 Captures are pass-through patches. They record norms and gates per call and
 return the original output unchanged, so installing them cannot move a pixel.
 
@@ -25,7 +32,24 @@ This module depends on tensor inputs but imports no framework: the tests drive
 it with tensors alone, and it never imports comfy.
 """
 
+import contextlib
 import math
+
+
+def _pause_malloc():
+    """Allocate outside the model's prefetch allocator when comfy is present.
+
+    Native MOSS-Image blocks run inside ``comfy.model_prefetch``'s malloc
+    graph and update the residual stream **in place** (``x.addcmul_``). The
+    probe has to snapshot the input before the block runs, and that snapshot is
+    an ordinary allocation — the malloc graph does not own it. ``pause`` hands
+    it back to the normal allocator.
+    """
+    try:
+        from comfy.model_prefetch import pause_malloc_graph
+    except Exception:
+        return contextlib.nullcontext()
+    return pause_malloc_graph()
 
 
 def _sigma_from_options(options):
@@ -102,24 +126,29 @@ class BlockScalePatch:
         return None
 
     def __call__(self, args, extra):
-        out = call_original(args, extra, self.previous)
         alpha = self.active_alpha(args)
-        if alpha is None or alpha == 1.0:
-            return out
-
         source = args.get("img")
+        if alpha is None or alpha == 1.0 or source is None:
+            return call_original(args, extra, self.previous)
+
+        # Native MOSS blocks mutate the input in place, so the pre-block state
+        # must be copied before the call. Without this the patch is a no-op:
+        # source and target are the same tensor and every alpha returns target.
+        with _pause_malloc():
+            before = source.clone()
+
+        out = call_original(args, extra, self.previous)
         target = out.get("img") if isinstance(out, dict) else None
-        if source is None or target is None or source.shape != target.shape:
+        if target is None or target.shape != before.shape:
             # A different model was patched through us. Never guess shapes.
             return out
 
-        scaled = residual_scale(source, target, alpha)
+        with _pause_malloc():
+            scaled = residual_scale(before, target, alpha)
 
-        if isinstance(out, dict):
-            result = dict(out)
-            result["img"] = scaled
-            return result
-        return scaled
+        result = dict(out)
+        result["img"] = scaled
+        return result
 
 
 class CaptureRecorder:
@@ -211,12 +240,19 @@ class CapturePatch:
 
     def __call__(self, args, extra):
         source = args.get("img")
+        if source is None:
+            return call_original(args, extra, self.previous)
+
+        # Same in-place problem as BlockScalePatch: copy before the block runs.
+        with _pause_malloc():
+            before = source.clone()
+
         out = call_original(args, extra, self.previous)
         target = out.get("img") if isinstance(out, dict) else None
-        if source is not None and target is not None and source.shape == target.shape:
+        if target is not None and before.shape == target.shape:
             self.recorder.record(
                 self.index,
-                source,
+                before,
                 target,
                 vec=args.get("vec"),
                 options=args.get("transformer_options"),
