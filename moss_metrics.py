@@ -96,5 +96,7 @@ def image_metrics(probe, baseline):
         "tone_residual_abs": residual_abs,
         "tone_residual_layout": float(residual_low.abs().mean()),
         "tone_residual_texture": float(residual_high.abs().mean()),
-        "tone_explained": float(1.0 - residual_abs / max(mean_abs, 1e-9)),
+        "tone_explained": float(
+            1.0 - residual.pow(2).mean() / signed.pow(2).mean().clamp_min(1e-12)
+        ),
     }

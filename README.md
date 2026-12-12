@@ -112,7 +112,9 @@ The manifest carries, per cell: `mean_abs`, `max_abs`, `changed_fraction`,
 `_layout` / `_texture` split): it removes a per-channel affine fit
 (`tone_gain`, `tone_offset`) and keeps what the fit cannot explain. A global
 exposure or contrast change has gain away from 1 and a small residual; a cell
-that moves composition or typography keeps a large residual. `centered_*`
+that moves composition or typography keeps a large residual. `tone_explained`
+is the least-squares fraction of difference energy the fit accounts for (0-1;
+near 1 means the cell is almost a pure global tone shift). `centered_*`
 removes only the per-channel mean, so a gain change survives it; it is kept for
 continuity, not for ranking.
 
