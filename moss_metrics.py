@@ -29,18 +29,34 @@ def low_frequency(signed, kernel=LAYOUT_KERNEL):
 
 
 def image_metrics(probe, baseline):
-    """Compare one atlas cell against the unprobed baseline."""
+    """Compare one atlas cell against the unprobed baseline.
+
+    Two decompositions are reported. ``layout_delta`` and ``texture_delta``
+    split the raw difference, so a uniform brightness shift lands entirely in
+    ``layout_delta`` and inflates it. ``centered_*`` removes the per-channel
+    mean first: that is the structure signal, and the one to rank blocks by.
+    ``dc_share`` is how much of the raw difference the uniform shift explains.
+    """
     signed = probe.float() - baseline.float()
+    dc = signed.mean(dim=(0, 1), keepdim=True)
+    centered = signed - dc
+
     low = low_frequency(signed)
     high = signed - low
+    centered_low = low_frequency(centered)
+    centered_high = centered - centered_low
+
     changed = (signed.abs().amax(dim=2) > VISIBLE_STEP).float().mean()
+    mean_abs = float(signed.abs().mean())
     return {
-        "mean_abs": float(signed.abs().mean()),
+        "mean_abs": mean_abs,
         "max_abs": float(signed.abs().max()),
         "changed_fraction": float(changed),
         "layout_delta": float(low.abs().mean()),
         "texture_delta": float(high.abs().mean()),
-        "rgb_shift": [
-            float(signed[..., channel].mean()) for channel in range(signed.shape[2])
-        ],
+        "rgb_shift": [float(dc[0, 0, channel]) for channel in range(signed.shape[2])],
+        "dc_share": float(dc.abs().mean() / max(mean_abs, 1e-9)),
+        "centered_abs": float(centered.abs().mean()),
+        "centered_layout_delta": float(centered_low.abs().mean()),
+        "centered_texture_delta": float(centered_high.abs().mean()),
     }
