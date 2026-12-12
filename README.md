@@ -108,10 +108,13 @@ preview cannot show that distinction; the diff sheet can.
 
 The manifest carries, per cell: `mean_abs`, `max_abs`, `changed_fraction`,
 `layout_delta` and `texture_delta` on the raw difference, per-channel
-`rgb_shift`, plus `dc_share`, `centered_abs`, `centered_layout_delta` and
-`centered_texture_delta`. Rank by the centered fields. `mean_abs` includes the
-global brightness shift, which is typically 60-70% of it and is a decode
-artifact of perturbing the latent, not a block property.
+`rgb_shift`, and `dc_share`. Rank structure by `tone_residual_abs` (or its
+`_layout` / `_texture` split): it removes a per-channel affine fit
+(`tone_gain`, `tone_offset`) and keeps what the fit cannot explain. A global
+exposure or contrast change has gain away from 1 and a small residual; a cell
+that moves composition or typography keeps a large residual. `centered_*`
+removes only the per-channel mean, so a gain change survives it; it is kept for
+continuity, not for ranking.
 
 `MAX_TILES` is 96, not a taste choice: the API container times out at 30 minutes
 per request. At 512×512 and four steps a cell is a few seconds; a 42×4 grid at

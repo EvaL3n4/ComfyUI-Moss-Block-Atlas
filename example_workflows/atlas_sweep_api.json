@@ -108,6 +108,7 @@
       "sigma_max": 1000,
       "tile_columns": 6,
       "label_font_size": 22,
+      "diff_gain": 4,
       "verbose": true,
       "model": [
         "20",
